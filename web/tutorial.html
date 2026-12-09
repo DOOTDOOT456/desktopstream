@@ -1,0 +1,31 @@
+<!--
+  First-run tour markup, mounted into #tutorial-slot by js/tutorial.js.
+  It is a guide, not a gate: the spotlight does not close the page and the
+  card only covers a corner, so the buttons it points at stay usable.
+-->
+<div id="tutorial" class="tutorial" hidden>
+  <div id="tutorial-spot" class="tutorial__spot" hidden></div>
+
+  <section id="tutorial-card" class="tutorial__card" role="dialog" aria-modal="false"
+    aria-labelledby="tutorial-title" aria-describedby="tutorial-body" tabindex="-1">
+    <header class="tutorial__head">
+      <span id="tutorial-step" class="tutorial__count">Step 1 of 6</span>
+      <button id="tutorial-skip" class="btn btn--ghost btn--sm" type="button">Skip the tour</button>
+    </header>
+
+    <h2 id="tutorial-title" class="tutorial__title"></h2>
+    <p id="tutorial-body" class="tutorial__body"></p>
+    <div id="tutorial-extra" class="tutorial__extra"></div>
+
+    <footer class="tutorial__foot">
+      <label class="tutorial__again">
+        <input id="tutorial-dont-show" type="checkbox" checked />
+        <span>Do not show this again</span>
+      </label>
+      <div class="tutorial__actions">
+        <button id="tutorial-back" class="btn btn--sm" type="button">Back</button>
+        <button id="tutorial-next" class="btn btn--primary btn--sm" type="button">Next</button>
+      </div>
+    </footer>
+  </section>
+</div>

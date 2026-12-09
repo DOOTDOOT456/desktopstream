@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>DesktopStream</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- =================================================================== -->
+  <!-- Login                                                               -->
+  <!-- =================================================================== -->
+  <main id="login-screen" class="login" aria-labelledby="login-title">
+    <form id="login-form" class="login__card">
+      <h1 id="login-title" class="login__brand">
+        <span class="brand-mark">DS</span>Desktop<span>Stream</span>
+      </h1>
+      <p class="login__hint">Sign in to watch or broadcast this desktop.</p>
+
+      <label class="field">
+        <span>Username</span>
+        <input id="login-username" name="username" autocomplete="username" required />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+      </label>
+
+      <button id="login-submit" class="btn btn--primary btn--block" type="submit">Sign in</button>
+      <p id="login-error" class="login__error" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- Application                                                         -->
+  <!-- =================================================================== -->
+  <div id="app-screen" class="app" hidden>
+    <header class="topbar">
+      <div class="topbar__brand">
+        <span class="brand-mark">DS</span>Desktop<span>Stream</span>
+      </div>
+
+      <div class="topbar__status">
+        <span id="live-pill" class="pill pill--off">offline</span>
+        <span id="viewer-count" class="muted">0 viewers</span>
+        <span id="socket-pill" class="dot" title="signaling connection"></span>
+      </div>
+
+      <div class="topbar__user">
+        <span id="current-user" class="muted"></span>
+        <button id="record-btn" class="btn btn--ghost btn--sm" type="button" hidden
+          title="Record the stream to a file">● Record</button>
+        <button id="tour-btn" class="btn btn--ghost btn--sm" type="button"
+          title="Walk through the setup again">Tour</button>
+        <button id="settings-btn" class="btn btn--ghost btn--sm" type="button" hidden
+          data-icon="⚙">Settings</button>
+        <button id="logout-btn" class="btn btn--ghost btn--sm" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Stage ---------------------------------------------------------- -->
+      <section class="stage">
+        <div id="stage-frame" class="stage__frame">
+          <video id="remote-video" autoplay playsinline></video>
+
+          <div id="stage-placeholder" class="stage__placeholder">
+            <div class="pulse-ring" aria-hidden="true">◉</div>
+            <p id="stage-message">Waiting for the stream to start…</p>
+            <button id="watch-btn" class="btn btn--primary" type="button" hidden>Watch stream</button>
+          </div>
+
+          <div id="reaction-layer" class="stage__reactions" aria-hidden="true"></div>
+          <div id="stats-badge" class="stage__stats" hidden></div>
+        </div>
+
+        <div class="controls">
+          <label class="controls__field">
+            <span>Quality</span>
+            <select id="quality-select">
+              <option value="source">Source</option>
+              <option value="1080p">1080p</option>
+              <option value="720p" selected>720p</option>
+              <option value="480p">480p</option>
+              <option value="360p">360p</option>
+            </select>
+          </label>
+
+          <div class="controls__divider"></div>
+
+          <button id="pause-btn" class="btn btn--sm" type="button" data-icon="⏸">Pause</button>
+          <button id="mute-btn" class="btn btn--sm" type="button" data-icon="🔇">Mute</button>
+          <button id="fullscreen-btn" class="btn btn--sm" type="button" data-icon="⛶">Fullscreen</button>
+
+          <div class="controls__spacer"></div>
+
+          <div id="broadcaster-controls" class="controls__broadcaster" hidden>
+            <button id="start-stream-btn" class="btn btn--primary btn--sm" type="button"
+              data-icon="▶">Start stream</button>
+            <button id="stop-stream-btn" class="btn btn--danger btn--sm" type="button"
+              data-icon="■" hidden>Stop stream</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sidebar -------------------------------------------------------- -->
+      <aside class="sidebar">
+        <nav class="tabs" role="tablist">
+          <button class="tabs__btn is-active" data-tab="chat" role="tab">Chat</button>
+          <button class="tabs__btn" data-tab="friends" role="tab">Friends</button>
+          <button class="tabs__btn" data-tab="viewers" role="tab">Viewers</button>
+        </nav>
+
+        <section class="panel is-active" data-panel="chat">
+          <div id="chat-log" class="chat-log" aria-live="polite"></div>
+          <div class="chat-reactions">
+            <button class="reaction" data-emoji="👍" type="button">👍</button>
+            <button class="reaction" data-emoji="🔥" type="button">🔥</button>
+            <button class="reaction" data-emoji="😂" type="button">😂</button>
+            <button class="reaction" data-emoji="❤️" type="button">❤️</button>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" maxlength="1000" placeholder="Message the room…" autocomplete="off" />
+            <button class="btn btn--primary btn--sm" type="submit">Send</button>
+          </form>
+        </section>
+
+        <section class="panel" data-panel="friends">
+          <ul id="friends-list" class="list"></ul>
+        </section>
+
+        <section class="panel" data-panel="viewers">
+          <ul id="viewers-list" class="list"></ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- Stream settings (owner only): everything configurable from the .exe -->
+  <!-- =================================================================== -->
+  <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
+    <!-- One copy of the form, shared with the /config page. -->
+    <div id="settings-slot"></div>
+  </dialog>
+
+  <!-- First-run tour: web/tutorial.html is mounted here by js/tutorial.js -->
+  <div id="tutorial-slot"></div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

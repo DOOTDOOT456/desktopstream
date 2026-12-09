@@ -1,0 +1,55 @@
+# =============================================================================
+# systemd unit for a native install (recommended: capture runs on the desktop).
+#
+#   sudo cp deploy/systemd/desktopstream.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now desktopstream
+#   journalctl -u desktopstream -f
+#
+# `User=streamer` must be the same user that owns the graphical session, or
+# ffmpeg cannot read XAUTHORITY / the X11 display.
+# =============================================================================
+[Unit]
+Description=DesktopStream - WebRTC desktop streaming
+Documentation=https://github.com/your-org/desktopstream
+After=network-online.target graphical-session.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=streamer
+Group=streamer
+WorkingDirectory=/opt/desktopstream
+EnvironmentFile=/opt/desktopstream/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/streamer/.Xauthority
+
+ExecStart=/opt/desktopstream/.venv/bin/python -m app.main
+
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+# --- minimal privileges ------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/opt/desktopstream
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# NVENC devices + the X11 socket must stay reachable.
+DeviceAllow=/dev/dri rw
+
+# --- resource guards ---------------------------------------------------------
+# One capture pipeline and N encoders: keep it proportional to the machine.
+LimitNOFILE=65536
+MemoryMax=4G
+CPUQuota=400%
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Settings - DesktopStream</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="config-page">
+  <header class="topbar">
+    <div class="topbar__brand">
+      <span class="brand-mark">DS</span>Desktop<span>Stream</span>
+    </div>
+
+    <div class="topbar__status">
+      <span id="config-live" class="pill pill--off" hidden></span>
+    </div>
+
+    <div class="topbar__user">
+      <span id="config-user" class="muted"></span>
+      <a class="btn btn--ghost btn--sm" href="/">← Back to the room</a>
+      <button id="config-logout" class="btn btn--ghost btn--sm" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="config-shell">
+    <div class="config-head">
+      <h1 class="config-title">Configuration</h1>
+      <p class="muted">Everything the stream uses, on one page. Values are saved to
+        <code>runtime.yaml</code> beside the app; the shipped config is never touched.</p>
+    </div>
+
+    <section id="config-gate" class="config-card config-gate" hidden>
+      <p id="config-gate-text" class="muted"></p>
+      <a id="config-gate-link" class="btn btn--primary btn--sm" href="/">Back to the room</a>
+    </section>
+
+    <section id="config-form-card" class="config-card" hidden>
+      <!-- web/settings-form.html is mounted here by js/settings.js -->
+      <div id="settings-slot"></div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="js/config.js"></script>
+</body>
+</html>

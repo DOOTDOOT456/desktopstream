@@ -1,0 +1,17 @@
+# --- Web / async server ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+websockets==14.1
+
+# --- WebRTC media ---
+aiortc==1.10.1
+av==13.1.0
+numpy>=1.26,<3
+
+# --- Configuration / validation ---
+pydantic==2.10.4
+pydantic-settings==2.7.0
+PyYAML==6.0.2
+
+# --- Auth ---
+PyJWT==2.10.1

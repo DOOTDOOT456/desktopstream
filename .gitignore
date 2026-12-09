@@ -1,0 +1,30 @@
+# Secrets — never commit these. The app reads them from .env on the machine
+# that runs it; the GitHub build deliberately ships without them.
+.env
+*.pfx
+*.pem
+
+# Build output
+dist/
+build/
+*.spec
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Settings saved from the in-app panel (per-machine, never committed)
+runtime.yaml
+config/runtime.yaml
+
+# Logs and OS/editor noise
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

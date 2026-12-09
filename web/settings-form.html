@@ -1,0 +1,286 @@
+<!--
+  One copy of the settings form, mounted into #settings-slot by js/settings.js.
+  The in-app dialog (index.html) and the dedicated page (/config) both load this
+  file, so the two surfaces can never drift apart.
+-->
+<form id="settings-form" class="dialog__form">
+  <header class="dialog__head">
+    <h2 id="settings-title" class="dialog__title">Stream settings</h2>
+    <p id="settings-summary" class="muted dialog__subtitle"></p>
+    <div id="settings-chips" class="chips"></div>
+  </header>
+
+  <div class="dialog__body">
+    <!-- Video --------------------------------------------------------- -->
+    <section class="section">
+      <div class="section__head">
+        <h3>Video</h3>
+        <p class="muted">Capture size, frame rate and which encoder the GPU runs.</p>
+      </div>
+
+      <label class="field">
+        <span>Encoder</span>
+        <select id="settings-backend"></select>
+      </label>
+      <p id="settings-backend-hint" class="muted"></p>
+
+      <label class="field">
+        <span>Preferred video codec</span>
+        <select id="settings-preferred-codec">
+          <option value="H264">H.264 - safest, best hardware support</option>
+          <option value="VP8">VP8 - older browsers</option>
+        </select>
+        <span class="field__hint">Which codec the stream is sent in.
+          Applies to the next viewer that connects; anyone already watching
+          keeps the codec they negotiated.</span>
+      </label>
+
+      <label class="field">
+        <span>NVENC preset</span>
+        <select id="settings-nvenc-preset">
+          <option value="p1">p1 - fastest, lowest latency</option>
+          <option value="p2">p2</option>
+          <option value="p3">p3</option>
+          <option value="p4">p4 - balanced</option>
+          <option value="p5">p5</option>
+          <option value="p6">p6</option>
+          <option value="p7">p7 - best quality, slower</option>
+        </select>
+        <span class="field__hint">Only used by NVIDIA NVENC; the other
+          encoders ignore it. Applies on the next Start stream.</span>
+      </label>
+
+      <div class="grid3">
+        <label class="field">
+          <span>Width</span>
+          <input id="settings-width" type="number" min="320" max="7680" step="2" />
+        </label>
+        <label class="field">
+          <span>Height</span>
+          <input id="settings-height" type="number" min="200" max="4320" step="2" />
+        </label>
+        <label class="field">
+          <span>FPS</span>
+          <input id="settings-fps" type="number" min="1" max="144" />
+        </label>
+      </div>
+
+      <div class="grid2">
+        <label class="field">
+          <span>Bitrate (kbps)</span>
+          <input id="settings-bitrate" type="number" min="200" max="100000" />
+        </label>
+        <label class="field">
+          <span>Max bitrate (kbps)</span>
+          <input id="settings-max-bitrate" type="number" min="200" max="200000" />
+        </label>
+        <label class="field">
+          <span>Keyframe (s)</span>
+          <input id="settings-keyframe" type="number" min="1" max="30" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Capture region</span>
+        <input id="settings-capture-size" placeholder="3840x2160" maxlength="32" />
+        <span class="field__hint">Blank = capture exactly width × height. Set your native
+          resolution to downscale 4K to 1080p instead of cropping.</span>
+      </label>
+
+      <label class="field field--row">
+        <span>Draw the mouse cursor<small>Turn off for a clean desktop.</small></span>
+        <input id="settings-capture-mouse" class="switch" type="checkbox" />
+      </label>
+    </section>
+
+    <!-- Audio --------------------------------------------------------- -->
+    <section class="section">
+      <div class="section__head">
+        <h3>Audio</h3>
+        <p class="muted">System sound sent to viewers. Recordings are video only.</p>
+      </div>
+
+      <label class="field field--row">
+        <span>Stream system audio<small>Needs a loopback device (VB-Cable, Stereo Mix, monitor source).</small></span>
+        <input id="settings-audio-enabled" class="switch" type="checkbox" />
+      </label>
+
+      <label class="field">
+        <span>Audio device</span>
+        <select id="settings-audio-source"></select>
+        <span class="field__hint">The devices found on this PC, listed every
+          time the panel opens. <em>Default</em> follows the sound output. For
+          system sound you need a loopback device: VB-Cable or <em>Stereo Mix</em>
+          on Windows, a <code>&lt;sink&gt;.monitor</code> source on Linux. No
+          file has to be edited.</span>
+      </label>
+      <p id="settings-audio-hint" class="muted"></p>
+
+      <label class="field">
+        <span>Audio bitrate (kbps)</span>
+        <input id="settings-audio-bitrate" type="number" min="32" max="512" />
+      </label>
+    </section>
+
+    <!-- Recording ----------------------------------------------------- -->
+    <section class="section">
+      <div class="section__head">
+        <h3>Recording</h3>
+        <p class="muted">What the Record button writes. AV1 needs a recent GPU;
+          H.264 always works.</p>
+      </div>
+
+      <div class="grid2">
+        <label class="field">
+          <span>Codec</span>
+          <select id="settings-recording-codec">
+            <option value="auto">Auto (AV1 if supported)</option>
+            <option value="av1">AV1 - smallest</option>
+            <option value="h264">H.264 - safest</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Container</span>
+          <select id="settings-recording-container">
+            <option value="mkv">MKV - crash-safe</option>
+            <option value="mp4">MP4 - universal</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid2">
+        <label class="field">
+          <span>Recording bitrate (kbps)</span>
+          <input id="settings-recording-bitrate" type="number" min="200" max="100000" />
+        </label>
+        <label class="field">
+          <span>Folder</span>
+          <input id="settings-recording-dir" placeholder="default: recordings" maxlength="512" />
+        </label>
+      </div>
+
+      <p id="settings-recording-hint" class="muted"></p>
+    </section>
+
+    <!-- Network ------------------------------------------------------- -->
+    <section class="section">
+      <div class="section__head">
+        <h3>Network</h3>
+        <p class="muted">Where the app listens, and the STUN/TURN servers
+          viewers use to reach you.</p>
+      </div>
+
+      <div class="grid2">
+        <label class="field">
+          <span>Address</span>
+          <input id="settings-host" maxlength="253" placeholder="0.0.0.0" />
+        </label>
+        <label class="field">
+          <span>Port</span>
+          <input id="settings-port" type="number" min="1" max="65535" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>ICE / TURN servers</span>
+        <textarea id="settings-ice" class="mono" rows="4" maxlength="4000"
+          placeholder="stun:stun.l.google.com:19302" spellcheck="false"></textarea>
+        <span class="field__hint">One server per line: the address, then the
+          username and password if it needs them. Blank = LAN only.
+          Example: <code>turn:turn.example.com:3478 user pass</code></span>
+      </label>
+
+      <p id="settings-network-hint" class="muted"></p>
+    </section>
+
+    <!-- Room ---------------------------------------------------------- -->
+    <section class="section">
+      <div class="section__head">
+        <h3>Room</h3>
+        <p class="muted">Each viewer costs one encode on this machine, and
+          who is allowed in.</p>
+      </div>
+
+      <label class="field">
+        <span>Who can watch</span>
+        <select id="settings-viewer-policy">
+          <option value="friends">Only my friends</option>
+          <option value="authenticated">Anyone with an account</option>
+        </select>
+        <span class="field__hint">Friends = only your friend list.
+          Anyone with an account = every signed-in user on this server.
+          Applies to the next viewer that connects.</span>
+      </label>
+
+      <label class="field">
+        <span>Max viewers</span>
+        <input id="settings-max-viewers" type="number" min="1" max="200" />
+      </label>
+    </section>
+
+    <!-- Advanced ------------------------------------------------------ -->
+    <section class="section">
+      <div class="section__head">
+        <h3>Advanced</h3>
+        <p class="muted">Diagnostics. Leave these alone unless something is
+          wrong.</p>
+      </div>
+
+      <label class="field">
+        <span>Log level</span>
+        <select id="settings-log-level">
+          <option value="DEBUG">DEBUG - everything</option>
+          <option value="INFO">INFO - normal</option>
+          <option value="WARNING">WARNING - problems only</option>
+          <option value="ERROR">ERROR - failures only</option>
+        </select>
+        <span class="field__hint">How much the app writes to its log.
+          DEBUG is useful when something misbehaves. Applies after
+          restarting the app.</span>
+      </label>
+
+      <p id="settings-log-hint" class="muted"></p>
+
+      <div class="section__head">
+        <h3>Rate limits</h3>
+        <p class="muted">Caps on how often one person can hit the server.
+          Raise them for a busy room; lower them if someone is hammering it.</p>
+      </div>
+
+      <div class="grid2">
+        <label class="field">
+          <span>Signaling / min</span>
+          <input id="settings-signaling-rate" type="number" min="1" max="100000" />
+        </label>
+        <label class="field">
+          <span>Signaling burst</span>
+          <input id="settings-signaling-burst" type="number" min="1" max="10000" />
+        </label>
+        <label class="field">
+          <span>Login / min</span>
+          <input id="settings-login-rate" type="number" min="1" max="100000" />
+        </label>
+        <label class="field">
+          <span>Login burst</span>
+          <input id="settings-login-burst" type="number" min="1" max="10000" />
+        </label>
+      </div>
+
+      <p id="settings-limits-hint" class="muted"></p>
+    </section>
+
+    <p id="settings-error" class="login__error" role="alert" hidden></p>
+  </div>
+
+  <footer class="dialog__foot">
+    <p class="muted dialog__foot-note">Saved to <code>runtime.yaml</code> next to the app and
+      applied on the next <em>Start stream</em> (address and port after a restart).
+      Resolution and FPS are the two fields above; the shipped config is never
+      modified.
+      <a class="dialog__foot-link" href="/config" target="_blank" rel="noopener">Open in its own tab ↗</a></p>
+    <div class="dialog__actions">
+      <button id="settings-cancel" class="btn" type="button">Cancel</button>
+      <button id="settings-save" class="btn btn--primary" type="submit">Save settings</button>
+    </div>
+  </footer>
+</form>

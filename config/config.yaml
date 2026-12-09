@@ -1,0 +1,110 @@
+# =============================================================================
+# DesktopStream configuration (non-secret tunables).
+# Secrets live in .env - never here.
+# =============================================================================
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  log_level: INFO
+  cors_origins:
+    - "http://localhost:8000"
+    - "http://127.0.0.1:8000"
+
+video:
+  width: 1920
+  height: 1080
+  fps: 60
+  # Target encoder bitrate; the WebRTC sender is the real limiter, this drives
+  # the capture/GPU pipeline and the UI hint shown to viewers.
+  bitrate_kbps: 8000
+  max_bitrate_kbps: 20000
+  # Which encoder the capture chain uses. Every value is safe on every machine:
+  # a backend that cannot run here is replaced by the best one that can.
+  #   auto  (default) = first usable hardware encoder: NVENC, Quick Sync, AMF
+  #   raw             = never use the GPU; software encoding (works anywhere)
+  #   nvenc           = NVIDIA,  qsv = Intel Quick Sync,  amf = AMD Radeon
+  # Overrides, in order of precedence:
+  #   1. VIDEO_BACKEND in .env (auto|raw|nvenc|qsv|amf)
+  #   2. runtime.yaml beside the app - written by the in-app Settings panel
+  #   3. this value
+  capture_backend: auto
+  # Region grabbed from the display before scaling to width/height above.
+  # Set to your native resolution (e.g. "3840x2160") to downscale 4K -> 1080p
+  # instead of cropping. Empty means "capture width x height".
+  capture_size: null
+  capture_mouse: true
+  # Seconds between forced IDR frames. Lower = faster recovery on packet loss.
+  keyframe_interval_s: 2
+  # NVENC preset p1 (fastest) .. p7 (best quality).
+  nvenc_preset: p1
+  allow_software_fallback: true
+
+audio:
+  enabled: true
+  sample_rate: 48000
+  channels: 2
+  bitrate_kbps: 128
+  # "pcm"  -> ffmpeg emits raw s16le, aiortc encodes Opus (lowest latency)
+  # "opus" -> ffmpeg encodes Opus, we decode for aiortc (adds a stage)
+  capture_backend: pcm
+  # Audio device to capture. Empty = use AUDIO_SOURCE from .env (the shipped
+  # default, @DEFAULT_MONITOR@, follows your default output on Linux).
+  # Settings -> Audio lists the devices on this PC, so nothing has to be typed
+  # here: on Windows a name this machine does not know is replaced by the
+  # loopback device (VB-Cable / "Stereo Mix") when one exists.
+  source: ""
+
+recording:
+  # Settings for the Record button in the app (video only; the live WebRTC
+  # stream is always H.264 because browsers' sender path here is aiortc, which
+  # has no AV1 encoder).
+  #   auto = AV1 when this GPU can encode it (RTX 40/50, Arc/11th-gen+,
+  #          RDNA 3+), otherwise H.264 - the safe default
+  #   av1  = AV1 even if only a slow software encoder exists (CPU heavy)
+  #   h264 = always works, larger files
+  codec: auto
+  # mkv survives a crash (a killed mp4 is unplayable); mp4 plays anywhere.
+  container: mkv
+  # Empty = a "recordings" folder next to config.yaml / the .exe.
+  directory: ""
+  bitrate_kbps: 8000
+
+webrtc:
+  # Viewer-side ICE servers. Put a TURN server here for NAT-restricted peers.
+  ice_servers:
+    - urls:
+        - "stun:stun.l.google.com:19302"
+    # - urls:
+    #     - "turn:turn.example.com:3478?transport=udp"
+    #     - "turns:turn.example.com:5349?transport=tcp"
+    #   username: "turn-user"
+    #   credential: "turn-password"
+  # Hard cap on simultaneous PeerConnections (CPU cost per viewer).
+  max_viewers: 20
+  # Preferred video codecs, most preferred first.
+  video_codecs:
+    - H264
+    - VP8
+  # Viewers allowed to watch: "friends" (owner's friend list) or "authenticated".
+  viewer_policy: friends
+
+security:
+  jwt_algorithm: HS256
+  access_token_ttl_s: 900
+  refresh_token_ttl_s: 86400
+  # Token buckets for signaling endpoints. Per user (per IP when anonymous).
+  rate_limit:
+    signaling_per_minute: 180
+    burst: 60
+    login_per_minute: 10
+    burst_login: 5
+
+chat:
+  websocket_enabled: true
+  history_size: 200
+
+deploy:
+  # Used by deploy/coturn.conf and the docs; also returned to clients via
+  # /api/stream/ice-config so the frontend does not hardcode TURN.
+  public_url: ""
