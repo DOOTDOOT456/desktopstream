@@ -1,0 +1,201 @@
+# Build the Windows .exe on GitHub's machines, so nothing has to be installed
+# locally: no Python, no Visual C++ redistributable, no FFmpeg.
+#
+# How to use it
+#   * Manual:  Actions -> "build-windows-exe" -> Run workflow -> download the
+#              "DesktopStream-windows-x64" artifact when it turns green.
+#   * Tagged:  git tag v1.0.0 && git push origin v1.0.0  -> the same build is
+#              attached to a GitHub release automatically.
+#
+# The output contains NO secrets: .env is never committed and never copied in.
+# You add your own .env (JWT_SECRET, ADMIN_PASSWORD, ...) next to the exe on the
+# streaming PC - see README section 8.3. FFmpeg IS included, so the streaming PC
+# needs nothing installed at all.
+
+name: build-windows-exe
+
+on:
+  workflow_dispatch:
+    inputs:
+      onefile:
+        description: "Bundle into a single .exe (slower start) instead of the one-folder build"
+        type: boolean
+        default: false
+      bundle_ffmpeg:
+        description: "Also ship ffmpeg.exe (turn off for a much smaller download)"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+# Read-only by default; the release job asks for write access explicitly.
+permissions:
+  contents: read
+
+env:
+  # Static win64 build (no DLLs to copy) with NVENC/libx264 included. GitHub's
+  # CDN, so the download is fast from a runner. Pin a different build by
+  # replacing this URL with a versioned BtbN asset if you need reproducibility.
+  FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+  BUNDLE_DIR: dist/bundle
+
+jobs:
+  build:
+    # Windows Server 2022, i.e. Windows 10-era APIs. The exe runs on whatever
+    # Windows is at least as new as the build machine, so do not switch this to
+    # windows-latest without checking what it currently maps to.
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          # Keep in sync with README 8.1: aiortc/PyAV need <= 3.12 wheels.
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      # A broken build is expensive to discover on the streaming PC, so gate the
+      # packaging on the same test suite you would run locally.
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Build the executable
+        env:
+          ONE_FILE: ${{ inputs.onefile }}
+        run: |
+          $pyArgs = @()
+          if ($env:ONE_FILE -eq "true") { $pyArgs += "--onefile" }
+          python scripts/build_exe.py @pyArgs
+          if ($LASTEXITCODE -ne 0) { throw "build_exe.py failed with exit code $LASTEXITCODE" }
+
+      # Everything that goes to the streaming PC lands in one directory, whether
+      # PyInstaller produced a folder (one-folder) or a single file (onefile).
+      - name: Assemble the release folder
+        run: |
+          if (Test-Path $env:BUNDLE_DIR) { Remove-Item -Recurse -Force $env:BUNDLE_DIR }
+          New-Item -ItemType Directory -Path $env:BUNDLE_DIR -Force | Out-Null
+          if (Test-Path "dist/desktopstream/desktopstream.exe") {
+            Copy-Item -Recurse -Force "dist/desktopstream/*" $env:BUNDLE_DIR
+          } elseif (Test-Path "dist/desktopstream.exe") {
+            Copy-Item -Force "dist/desktopstream.exe" $env:BUNDLE_DIR
+          } else {
+            throw "no executable was produced under dist\"
+          }
+
+      - name: Fetch FFmpeg
+        if: ${{ inputs.bundle_ffmpeg != false }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
+          $unpacked = Join-Path $env:RUNNER_TEMP "ffmpeg"
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile $zip -UseBasicParsing
+          Expand-Archive -Path $zip -DestinationPath $unpacked -Force
+
+          # The archive is ffmpeg-<version>-win64-gpl/bin/ffmpeg.exe; take the
+          # static binary and leave ffprobe/ffplay behind (unused, ~150 MB).
+          $binary = Get-ChildItem -Path $unpacked -Recurse -Filter ffmpeg.exe |
+            Select-Object -First 1
+          if (-not $binary) { throw "ffmpeg.exe not found inside the downloaded archive" }
+          Copy-Item -Force $binary.FullName (Join-Path $env:BUNDLE_DIR "ffmpeg.exe")
+
+          # Prove the bundled binary runs here, not on the user's PC.
+          $dest = Join-Path $env:BUNDLE_DIR "ffmpeg.exe"
+          $version = & $dest -hide_banner -version
+          if ($LASTEXITCODE -ne 0) { throw "bundled ffmpeg.exe does not run" }
+          "bundled: " + ($version | Select-Object -First 1)
+          $encoders = & $dest -hide_banner -encoders
+          if ($encoders -notmatch "h264_nvenc") {
+            Write-Warning "bundled ffmpeg has no h264_nvenc - GPU encoding will fall back to software"
+          }
+          Remove-Item -Recurse -Force $unpacked, $zip
+
+      # PyInstaller happily produces a binary that crashes on start (missing
+      # data file, wrong entry point). Start it and require an HTTP 200 before
+      # anything is uploaded. Capture is NOT started, so no display/GPU needed.
+      - name: Smoke test the frozen build
+        run: |
+          $exe = Join-Path $env:BUNDLE_DIR "desktopstream.exe"
+          if (-not (Test-Path $exe)) { throw "desktopstream.exe missing from $env:BUNDLE_DIR" }
+
+          $env:PORT = "8123"
+          $env:HOST = "127.0.0.1"
+          # Throwaway key: this process is killed, nothing is published.
+          $env:JWT_SECRET = "ci-smoke-test-only-not-a-real-secret-0123456789"
+
+          $outLog = Join-Path $PWD "smoke.out.log"
+          $errLog = Join-Path $PWD "smoke.err.log"
+          $proc = Start-Process -FilePath (Resolve-Path $exe) `
+            -WorkingDirectory (Resolve-Path $env:BUNDLE_DIR) `
+            -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+
+          $ok = $false
+          try {
+            foreach ($attempt in 1..60) {
+              Start-Sleep -Milliseconds 500
+              if ($proc.HasExited) { break }
+              try {
+                $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8123/" -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ok = $true; break }
+              } catch {
+                # Server not listening yet - keep polling.
+              }
+            }
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+          $logs = (Get-Content $outLog -Raw -ErrorAction SilentlyContinue) +
+                  (Get-Content $errLog -Raw -ErrorAction SilentlyContinue)
+          Get-Content $outLog, $errLog -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "the exe did not serve http://127.0.0.1:8123/ within 30s" }
+          # The bundled ffmpeg must be picked up; a PATH-only lookup would leave
+          # the streaming PC without screen capture.
+          if ($logs -match "ffmpeg not found") {
+            throw "the exe could not find its bundled ffmpeg.exe"
+          }
+
+      - name: Package artifact
+        run: |
+          Compress-Archive -Path "$env:BUNDLE_DIR/*" `
+            -DestinationPath "DesktopStream-windows-x64.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DesktopStream-windows-x64
+          path: DesktopStream-windows-x64.zip
+          if-no-files-found: error
+          # Artifacts expire; downloading does not create a permanent release.
+          retention-days: 30
+
+  # Tagged builds also get a permanent download URL. Skipped for manual runs.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DesktopStream-windows-x64
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" DesktopStream-windows-x64.zip \
+            --title "DesktopStream $TAG" \
+            --generate-notes
