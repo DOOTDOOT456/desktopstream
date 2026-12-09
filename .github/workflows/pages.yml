@@ -1,0 +1,51 @@
+# Publish the static pages in web/ to GitHub Pages.
+#
+# GitHub only offers two folders as a Pages source: the repo root and /docs.
+# This workflow publishes web/ instead, so the folder keeps its name.
+# After the first run: Settings -> Pages -> Source: "GitHub Actions".
+#
+# Note: GitHub Pages needs a public repository on GitHub Free.
+
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload web/ as the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
