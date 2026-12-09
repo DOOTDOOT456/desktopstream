@@ -403,9 +403,48 @@ function wireUi() {
 }
 
 // =============================================================================
+// Static hosts (GitHub Pages)
+// =============================================================================
+// These files can be published as a plain site (see .github/workflows/pages.yml).
+// Such a host serves files only: a sign-in POST to /api/auth/login comes back as
+// "405 Method Not Allowed". Say that in the page instead of letting people try.
+function isStaticPreview() {
+  return (
+    /\.github\.io$/.test(location.hostname) ||
+    /\.pages\.dev$/.test(location.hostname) ||
+    location.protocol === "file:"
+  );
+}
+
+function showStaticPreview() {
+  const form = ui.el("login-form");
+  const error = ui.el("login-error");
+  const button = ui.el("login-submit");
+
+  error.hidden = true;
+  form.querySelectorAll("input, button").forEach((node) => {
+    node.disabled = true;
+  });
+  button.textContent = "Preview only";
+
+  const note = document.createElement("p");
+  note.className = "login__preview";
+  note.textContent =
+    "Static preview. This page is hosted as plain files, without the app, so " +
+    "sign-in cannot work here. Start desktopstream.exe on your PC, then open " +
+    "http://127.0.0.1:8000 to sign in and stream.";
+  error.before(note);
+}
+
+// =============================================================================
 // Entry point
 // =============================================================================
 async function main() {
+  if (isStaticPreview()) {
+    showStaticPreview();
+    return;
+  }
+
   // The settings form is a shared fragment (also used by /config), so it is
   // fetched once before the dialog's buttons are wired to it.
   try {

@@ -2,7 +2,7 @@
 #
 # GitHub only offers two folders as a Pages source: the repo root and /docs.
 # This workflow publishes web/ instead, so the folder keeps its name.
-# After the first run: Settings -> Pages -> Source: "GitHub Actions".
+# After the first push: Settings -> Pages -> Source: "GitHub Actions".
 #
 # Note: GitHub Pages needs a public repository on GitHub Free.
 
